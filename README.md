@@ -1,36 +1,122 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Termux Bot Monitor Dashboard
 
-## Getting Started
+Production-ready Next.js dashboard + API service for monitoring and controlling Termux bot processes over SSH.
 
-First, run the development server:
+## Stack
+
+- Frontend: Next.js App Router + TailwindCSS
+- Backend: Next.js API routes (`runtime = "nodejs"`)
+- SSH: `ssh2`
+- State: React hooks
+- Deployment target: Vercel
+
+## Features
+
+- Reusable SSH service layer in `lib/ssh.ts`
+- Bot detection via `pm2 jlist` with process-scan fallback
+- API routes:
+- `GET /api/status`
+- `POST /api/restart` (`restart`, `stop`, `start`)
+- `GET /api/logs` for recent PM2 logs
+- Dashboard UI:
+- Bot cards with status, uptime, CPU, memory, PID
+- Restart / Stop controls
+- Live refresh every 7 seconds
+- Loading, error, and success feedback
+
+## Environment Variables
+
+Copy `.env.example` to `.env.local`:
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cp .env.example .env.local
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Required:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```env
+SSH_HOST=
+SSH_PORT=22
+SSH_USER=
+SSH_PASSWORD=
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Optional:
 
-## Learn More
+```env
+SSH_PRIVATE_KEY="-----BEGIN OPENSSH PRIVATE KEY-----\n...\n-----END OPENSSH PRIVATE KEY-----"
+BOT_NAMES=bot1,bot2
+```
 
-To learn more about Next.js, take a look at the following resources:
+`BOT_NAMES` lets the dashboard show expected bots as `offline` when they are not currently running.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Local Development
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```bash
+npm install
+npm run dev
+```
 
-## Deploy on Vercel
+Open `http://localhost:3000`.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## API Contracts
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+### `GET /api/status`
+
+Response example:
+
+```json
+[
+  {
+    "name": "bot1",
+    "status": "online",
+    "uptime": "1d 3h",
+    "cpu": 1.2,
+    "memoryMB": 98.4,
+    "pid": 1234,
+    "source": "pm2"
+  }
+]
+```
+
+### `POST /api/restart`
+
+Request body:
+
+```json
+{
+  "name": "bot1",
+  "action": "restart"
+}
+```
+
+Supported actions: `restart`, `stop`, `start`.
+
+### `GET /api/logs?name=bot1&lines=120`
+
+Returns recent PM2 logs for the selected bot.
+
+## Deploying to Vercel
+
+1. Push this repository to GitHub/GitLab/Bitbucket.
+2. Import the project in Vercel.
+3. Add environment variables in Vercel Project Settings:
+- `SSH_HOST`
+- `SSH_PORT`
+- `SSH_USER`
+- `SSH_PASSWORD` or `SSH_PRIVATE_KEY`
+- Optional: `BOT_NAMES`
+4. Deploy.
+
+## Termux Host Requirements
+
+- SSH server running and reachable from Vercel.
+- PM2 installed for full process management:
+
+```bash
+npm install -g pm2
+pm2 start bot1.js --name bot1
+pm2 save
+```
+
+If PM2 is unavailable, status falls back to process scanning and control buttons are disabled for non-PM2 processes.
