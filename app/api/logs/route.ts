@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { refuseVisitor } from "@/lib/auth";
 import { getBotLogs, validateBotName } from "@/lib/bots";
 import { withSSHClient } from "@/lib/ssh";
 
@@ -9,6 +10,9 @@ export const dynamic = "force-dynamic";
 const NO_STORE_HEADERS = { "Cache-Control": "no-store" };
 
 export async function GET(request: Request) {
+  const refusal = await refuseVisitor();
+  if (refusal) return refusal;
+
   const { searchParams } = new URL(request.url);
   let name: string;
 

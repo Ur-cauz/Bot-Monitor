@@ -44,7 +44,7 @@ function parsePm2Output(stdout: string): BotProcess[] {
   return parsed
     .filter((item) => typeof item.name === "string" && item.name.length > 0)
     .map((item) => {
-      const uptimeMs = item.pm2_env?.pm_uptime ? Date.now() - item.pm2_env.pm_uptime : null;
+      const uptimeMs = item.pm2_env?.status === "online" && item.pm2_env.pm_uptime ? Date.now() - item.pm2_env.pm_uptime : null;
 
       return {
         name: item.name as string,

@@ -1,122 +1,63 @@
-# Termux Bot Monitor Dashboard
+# Bot Monitor
 
-Production-ready Next.js dashboard + API service for monitoring and controlling Termux bot processes over SSH.
+A small web page that shows whether my bots are running, and lets me restart, stop or start them and read their logs. The bots run on an Android phone in [Termux](https://termux.dev), and the page reaches the phone over SSH.
 
-## Stack
+![Bot Monitor with four sample bots: two running, one stopped and one not running](docs/bot-monitor.png)
 
-- Frontend: Next.js App Router + TailwindCSS
-- Backend: Next.js API routes (`runtime = "nodejs"`)
-- SSH: `ssh2`
-- State: React hooks
-- Deployment target: Vercel
+*Sample bots, not real ones.*
 
-## Features
+## How it works
 
-- Reusable SSH service layer in `lib/ssh.ts`
-- Bot detection via `pm2 jlist` with process-scan fallback
-- API routes:
-- `GET /api/status`
-- `POST /api/restart` (`restart`, `stop`, `start`)
-- `GET /api/logs` for recent PM2 logs
-- Dashboard UI:
-- Bot cards with status, uptime, CPU, memory, PID
-- Restart / Stop controls
-- Live refresh every 7 seconds
-- Loading, error, and success feedback
+The page asks its own server for the list every ten seconds while it is open. The server connects to the phone over SSH, runs a [PM2](https://pm2.keymetrics.io) command and sends back the result. The SSH login stays on the server and never reaches the browser.
 
-## Environment Variables
+If PM2 is not installed, the page still lists running Node, Bun and Python programs, but you can only watch those.
 
-Copy `.env.example` to `.env.local`:
+## Set it up
+
+On the phone, in Termux:
 
 ```bash
-cp .env.example .env.local
-```
-
-Required:
-
-```env
-SSH_HOST=
-SSH_PORT=22
-SSH_USER=
-SSH_PASSWORD=
-```
-
-Optional:
-
-```env
-SSH_PRIVATE_KEY="-----BEGIN OPENSSH PRIVATE KEY-----\n...\n-----END OPENSSH PRIVATE KEY-----"
-BOT_NAMES=bot1,bot2
-```
-
-`BOT_NAMES` lets the dashboard show expected bots as `offline` when they are not currently running.
-
-## Local Development
-
-```bash
-npm install
-npm run dev
-```
-
-Open `http://localhost:3000`.
-
-## API Contracts
-
-### `GET /api/status`
-
-Response example:
-
-```json
-[
-  {
-    "name": "bot1",
-    "status": "online",
-    "uptime": "1d 3h",
-    "cpu": 1.2,
-    "memoryMB": 98.4,
-    "pid": 1234,
-    "source": "pm2"
-  }
-]
-```
-
-### `POST /api/restart`
-
-Request body:
-
-```json
-{
-  "name": "bot1",
-  "action": "restart"
-}
-```
-
-Supported actions: `restart`, `stop`, `start`.
-
-### `GET /api/logs?name=bot1&lines=120`
-
-Returns recent PM2 logs for the selected bot.
-
-## Deploying to Vercel
-
-1. Push this repository to GitHub/GitLab/Bitbucket.
-2. Import the project in Vercel.
-3. Add environment variables in Vercel Project Settings:
-- `SSH_HOST`
-- `SSH_PORT`
-- `SSH_USER`
-- `SSH_PASSWORD` or `SSH_PRIVATE_KEY`
-- Optional: `BOT_NAMES`
-4. Deploy.
-
-## Termux Host Requirements
-
-- SSH server running and reachable from Vercel.
-- PM2 installed for full process management:
-
-```bash
+pkg install openssh nodejs
 npm install -g pm2
-pm2 start bot1.js --name bot1
+passwd   # a long password that you use nowhere else
+sshd     # listens on port 8022
+pm2 start my-bot.js --name my-bot
 pm2 save
 ```
 
-If PM2 is unavailable, status falls back to process scanning and control buttons are disabled for non-PM2 processes.
+On the computer:
+
+```bash
+npm install
+cp .env.example .env.local   # then fill it in
+npm run dev
+```
+
+| Setting | What it is |
+|---|---|
+| `DASHBOARD_PASSWORD` | Opens the page. At least 12 characters. **Without it, nobody can sign in.** |
+| `SSH_HOST`, `SSH_PORT`, `SSH_USER` | Where the phone is. Termux uses port 8022. |
+| `SSH_PASSWORD` or `SSH_PRIVATE_KEY` | How to log in to it. A key is the better choice. |
+| `BOT_NAMES` | Optional. Bots to show even when they are not running, such as `bot1,bot2`. |
+
+To host it on Vercel, import the repo, add the same settings there and deploy. The phone must be reachable from the internet for that, so use a key or a long password.
+
+## Security
+
+- Every request that touches the phone needs a signed-in session, and is refused before any SSH connection is made.
+- The session cookie cannot be read by scripts, is only sent over HTTPS, and lasts 30 days. Changing the password signs every device out.
+- Wrong passwords are slowed down and limited. That limit is kept in memory, so a long password still matters most.
+- Bot names are checked and quoted before they reach the phone.
+
+## Check it
+
+```bash
+npm run build
+npm test
+```
+
+The test runs the real app against a pretend phone on your own computer: signing in, forged sessions, status, start, stop, logs and bad input.
+
+## Licence
+
+[MIT](LICENSE)

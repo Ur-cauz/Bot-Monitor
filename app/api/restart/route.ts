@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { refuseVisitor } from "@/lib/auth";
 import { runBotAction, validateBotName } from "@/lib/bots";
 import { withSSHClient } from "@/lib/ssh";
 
@@ -15,6 +16,9 @@ interface RestartRequestBody {
 }
 
 export async function POST(request: Request) {
+  const refusal = await refuseVisitor();
+  if (refusal) return refusal;
+
   let body: RestartRequestBody;
 
   try {

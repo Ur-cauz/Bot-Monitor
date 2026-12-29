@@ -15,7 +15,7 @@ export interface SSHEnvConfig {
   privateKey?: string;
 }
 
-const SSH_READY_TIMEOUT_MS = 10_000;
+const SSH_READY_TIMEOUT_MS = 8_000;
 const SSH_DEFAULT_EXEC_TIMEOUT_MS = 15_000;
 
 function parseEnvInt(value: string | undefined, fallback: number): number {
@@ -89,7 +89,7 @@ export class SSHClient {
 
       const onError = (error: Error) => {
         cleanup();
-        reject(error);
+        reject(/handshake|ECONNREFUSED|EHOSTUNREACH|ENETUNREACH|ETIMEDOUT|ENOTFOUND/.test(error.message) ? new Error("The device did not answer. Check that it is on, online and running its SSH server.") : error);
       };
 
       const onClose = () => {
